@@ -1,50 +1,122 @@
-# Welcome to your Expo app 👋
+# WatermelonDB + Expo Offline-First Demo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A minimal but complete offline-first React Native app built with **WatermelonDB**, **Expo SDK 54**, and the **new architecture** enabled.
 
-## Get started
+Demonstrates the patterns from the article: [WatermelonDB + Expo: The Complete Offline-First Setup Guide That Actually Works](#) <!-- Replace with your article URL -->
 
-1. Install dependencies
+## What This Demo Shows
 
-   ```bash
-   npm install
-   ```
+- **WatermelonDB setup on Expo SDK 54** with new architecture — including the community config plugin, React 19 peer dependency fix, and `performance.now` polyfill
+- **Observable queries** — task list re-renders automatically when the local database changes, no manual refetching
+- **Offline-first writes** — confirm tasks while offline, data persists in SQLite, syncs when connectivity returns
+- **Filter/query on local data** — filter tasks by status using SQLite queries, not API calls
+- **Sync lifecycle** — pull/push protocol with auto-sync on reconnect and foreground resume
+- **Visual sync indicators** — network banner and per-record sync status badges
 
-2. Start the app
+## Prerequisites
 
-   ```bash
-   npx expo start
-   ```
+- **Node.js** 20+
+- **Expo CLI** — `npx expo` (no global install needed)
+- **EAS CLI** — `npm install -g eas-cli`
+- **Xcode 16+** (iOS) or **Android Studio** with NDK (Android)
+- **No backend needed** — the demo uses a mock sync API
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Installation
 
 ```bash
-npm run reset-project
+# Clone the repo
+git clone https://github.com/YOUR_USERNAME/watermelondb-expo-offline-demo.git
+cd watermelondb-expo-offline-demo
+
+# Install dependencies
+npm install
+
+# Generate native projects
+npx expo prebuild
+
+# Run on iOS simulator
+npx expo run:ios
+
+# Or run on Android emulator
+npx expo run:android
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+> **Note:** WatermelonDB is a native module — you cannot use Expo Go. You must use a development build.
 
-## Learn more
+## How to Interact
 
-To learn more about developing your project with Expo, look at the following resources:
+1. **Open the app** — the initial sync pulls 5 seed tasks from the mock API
+2. **Filter tasks** — tap the filter chips (All / Assigned / In Progress / Completed) to see SQLite queries in action
+3. **Accept a task** — tap an "assigned" task, then "Accept Task" to move it to "in_progress"
+4. **Go offline** — enable airplane mode on your device/simulator
+5. **Confirm a task** — tap an "in_progress" task, fill in the form, submit. Notice the "Pending" sync badge and the "Saved Offline" alert
+6. **Go back online** — disable airplane mode. The network banner disappears, sync fires automatically, and the badge changes to "Synced"
+7. **Pull to refresh** — on the task list, pull down to trigger a manual sync
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Project Structure
 
-## Join the community
+```
+app/                          # Expo Router screens
+  _layout.tsx                 # Root layout with SyncProvider
+  index.tsx                   # Task list with filters
+  task/[id].tsx               # Task detail + confirmation form
 
-Join our community of developers creating universal apps.
+src/
+  components/                 # UI components
+  constants/                  # Config values
+  database/                   # WatermelonDB core
+    polyfills.ts              # Hermes compatibility fix
+    schema.ts                 # Table definitions
+    migrations.ts             # Schema migration steps
+    models/                   # WatermelonDB model classes
+    index.ts                  # Database initialization
+  hooks/                      # React hooks
+    useNetInfo.ts             # Connectivity detection
+    useSync.ts                # Sync orchestration with retry
+    useTasks.ts               # Observable task queries
+    useTaskActions.ts         # Write mutations
+  providers/
+    SyncProvider.tsx           # Auto-sync on reconnect/foreground
+  services/
+    serverStore.ts            # In-memory server state (replace with Postgres in production)
+  types/
+    index.ts                  # Shared TypeScript types
+  utils/
+    formatDate.ts             # Date formatting
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+app/
+  api/
+    sync/
+      pull+api.ts             # GET  /api/sync/pull — Expo API route
+      push+api.ts             # POST /api/sync/push — Expo API route
+```
+
+## Connecting to a Real Backend
+
+The demo uses Expo API routes with an in-memory store. To connect to a real backend:
+
+1. Set `EXPO_PUBLIC_API_URL` in your `.env` to your server URL
+2. The sync hook (`src/hooks/useSync.ts`) already uses `fetch()` — no code changes needed
+3. See the article for the full NestJS + PostgreSQL implementation
+
+## Version Matrix
+
+| Package | Version |
+|---|---|
+| Expo SDK | 54 |
+| React Native | 0.81.5 |
+| React | 19.1.0 |
+| TypeScript | 5.9.x |
+| @nozbe/watermelondb | 0.28.0 |
+| @nozbe/with-observables | 1.6.0 |
+| @morrowdigital/watermelondb-expo-plugin | 2.3.3 |
+
+## Known Issues
+
+- **`@nozbe/with-observables` React 19 peer dep** — handled via `overrides` in `package.json`
+- **`simdjson` duplicate pod dependency** — the Expo config plugin adds a manual `pod 'simdjson'` line that conflicts with autolinking. Fix: delete the manual line from `ios/Podfile` and re-run `pod install`. See the article's troubleshooting section for details.
+- **WatermelonDB new architecture** — officially listed as "untested." This demo runs on new arch via the community plugin. If you hit JSI crashes, set `disableJsi: true` in `app.json` to fall back to bridge mode.
+
+## License
+
+MIT
